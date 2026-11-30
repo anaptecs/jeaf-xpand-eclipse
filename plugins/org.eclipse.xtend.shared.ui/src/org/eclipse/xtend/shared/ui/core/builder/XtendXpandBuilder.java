@@ -56,6 +56,7 @@ import org.eclipse.ui.preferences.ScopedPreferenceStore;
 import org.eclipse.xtend.expression.ExecutionContext;
 import org.eclipse.xtend.shared.ui.Activator;
 import org.eclipse.xtend.shared.ui.ResourceContributor;
+import org.eclipse.xtend.shared.ui.core.internal.XtendXpandProject;
 import org.eclipse.xtend.shared.ui.core.IXtendXpandProject;
 import org.eclipse.xtend.shared.ui.core.IXtendXpandResource;
 import org.eclipse.xtend.shared.ui.core.internal.BuildState;
@@ -422,6 +423,10 @@ public class XtendXpandBuilder extends IncrementalProjectBuilder {
 		final IXtendXpandProject project = (IXtendXpandProject) iProject
 				.getAdapter(IXtendXpandProject.class);
 		if (project != null) {
+			// A clean or full build searches resources that weren't found before again.
+			if (project instanceof XtendXpandProject) {
+				((XtendXpandProject) project).forgetMissingResources();
+			}
 			XtendXpandDeltaVisitor visitor = new XtendXpandDeltaVisitor(monitor);
 			iProject.accept(visitor);
 			processResources(monitor, visitor.toLoad, visitor.toUnload);

@@ -119,11 +119,12 @@ public class XtendXpandProject implements IXtendXpandProject {
 		changeListener = new IElementChangedListener() {
 
 			public void elementChanged(final ElementChangedEvent event) {
-				if (fromJar.isEmpty()) {
-					return;
+				IJavaElementDelta[] children = event.getDelta().getAffectedChildren();
+				// Resources that weren't found may be found now, e.g. once m2e added the Maven dependencies.
+				if (containsClassPathChange(children, CLASSPATH_CHANGES)) {
+					forgetMissingResources();
 				}
-				if (containsRemovedClassPathEntry(event.getDelta()
-						.getAffectedChildren())) {
+				if (!fromJar.isEmpty() && containsRemovedClassPathEntry(children)) {
 					removeResourcesFromJar();
 				}
 			}
@@ -156,6 +157,30 @@ public class XtendXpandProject implements IXtendXpandProject {
 		resourceChangeListener = null;
 		resources.clear();
 		fromJar.clear();
+	}
+
+	/**
+	 * Changes of the classpath after which resources that weren't found have to be searched again.
+	 */
+	private static final int CLASSPATH_CHANGES = IJavaElementDelta.F_ADDED_TO_CLASSPATH
+			| IJavaElementDelta.F_CLASSPATH_CHANGED | IJavaElementDelta.F_RESOLVED_CLASSPATH_CHANGED
+			| IJavaElementDelta.F_ARCHIVE_CONTENT_CHANGED;
+
+	protected boolean containsClassPathChange(final IJavaElementDelta[] affectedChildren, final int flags) {
+		for (IJavaElementDelta delta : affectedChildren) {
+			if ((delta.getFlags() & flags) != 0 || containsClassPathChange(delta.getAffectedChildren(), flags)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Forgets the resources that weren't found, so that they are searched again. Before, a resource that wasn't found
+	 * once (e.g. in a Maven dependency that wasn't resolved yet) stayed unknown until Eclipse was restarted.
+	 */
+	public void forgetMissingResources() {
+		resources.values().removeIf(resource -> resource == NULL_RESOURCE);
 	}
 
 	protected boolean containsRemovedClassPathEntry(
